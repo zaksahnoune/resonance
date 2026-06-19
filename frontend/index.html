@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RESONANCE — Vibrational Frequency Analyzer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;900&family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@300;400&display=swap');
+:root{--void:#060810;--panel:#0f1623;--panel2:#131c2e;--border:#1e2d42;--gold:#c9a84c;--gold-glow:#e8c96a;--violet-bright:#a07de8;--cyan:#38bdf8;--emerald:#34d399;--rose:#f87171;--amber:#fbbf24;--text:#e2e8f0;--muted:#4a5568;--subtle:#8896aa}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--void);color:var(--text);font-family:'Inter',sans-serif;font-weight:300;min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 90% 45% at 50% -5%,rgba(124,92,191,.2) 0%,transparent 65%),radial-gradient(ellipse 50% 35% at 85% 85%,rgba(56,189,248,.07) 0%,transparent 60%);pointer-events:none;z-index:0}
+canvas#stars{position:fixed;inset:0;pointer-events:none;z-index:0}
+.wrap{position:relative;z-index:1;max-width:980px;margin:0 auto;padding:44px 22px 100px}
+header{text-align:center;margin-bottom:42px}
+.sigil{font-size:40px;display:block;margin-bottom:14px;animation:breathe 4s ease-in-out infinite;filter:drop-shadow(0 0 18px rgba(201,168,76,.45))}
+@keyframes breathe{0%,100%{filter:drop-shadow(0 0 14px rgba(201,168,76,.4));transform:scale(1)}50%{filter:drop-shadow(0 0 30px rgba(201,168,76,.7));transform:scale(1.07)}}
+h1{font-family:'Cinzel',serif;font-weight:900;font-size:clamp(30px,5vw,50px);letter-spacing:.14em;background:linear-gradient(130deg,var(--gold-glow) 0%,var(--gold) 45%,var(--violet-bright) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.tagline{margin-top:9px;color:var(--subtle);font-size:12px;letter-spacing:.28em;text-transform:uppercase}
+.config-bar{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px 18px;margin-bottom:22px;font-size:12px}
+.config-bar label{color:var(--subtle);white-space:nowrap}
+.config-bar input{flex:1;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:7px;padding:7px 11px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:12px;outline:none;transition:border-color .2s}
+.config-bar input:focus{border-color:var(--gold)}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex-shrink:0;transition:background .3s}
+.status-dot.online{background:var(--emerald);box-shadow:0 0 8px var(--emerald)}
+.status-dot.offline{background:var(--rose);box-shadow:0 0 8px var(--rose)}
+.check-btn{padding:6px 14px;background:transparent;border:1px solid var(--border);border-radius:7px;color:var(--subtle);font-size:11px;cursor:pointer;transition:all .2s;white-space:nowrap}
+.check-btn:hover{border-color:var(--gold);color:var(--gold)}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:20px;padding:34px;margin-bottom:26px;position:relative;overflow:hidden}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),var(--violet-bright),transparent)}
+.tabs{display:flex;gap:8px;margin-bottom:26px}
+.tab{flex:1;padding:10px 14px;background:transparent;border:1px solid var(--border);border-radius:10px;color:var(--muted);font-family:'Inter',sans-serif;font-size:13px;font-weight:500;cursor:pointer;transition:all .2s}
+.tab.active{background:rgba(201,168,76,.09);border-color:var(--gold);color:var(--gold)}
+.tab:hover:not(.active){border-color:var(--subtle);color:var(--subtle)}
+.tab-pane{display:none}.tab-pane.active{display:block}
+.drop-zone{border:2px dashed var(--border);border-radius:14px;padding:46px 24px;text-align:center;cursor:pointer;transition:all .28s;position:relative;background:rgba(255,255,255,.012)}
+.drop-zone:hover,.drop-zone.over{border-color:var(--gold);background:rgba(201,168,76,.04)}
+.drop-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.dz-icon{font-size:34px;margin-bottom:11px;display:block}
+.dz-label{color:var(--subtle);font-size:14px}.dz-label strong{color:var(--gold-glow)}
+.dz-formats{color:var(--muted);font-size:11px;margin-top:5px;letter-spacing:.07em}
+.file-badge{display:none;align-items:center;gap:10px;background:rgba(52,211,153,.07);border:1px solid rgba(52,211,153,.25);border-radius:10px;padding:12px 16px;margin-top:12px;font-size:13px}
+.file-badge.show{display:flex}
+.file-badge .fname{color:var(--emerald);flex:1;word-break:break-all}
+.yt-input{width:100%;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:10px;padding:13px 15px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:13px;outline:none;transition:border-color .2s}
+.yt-input::placeholder{color:var(--muted)}
+.yt-input:focus{border-color:var(--violet-bright)}
+.yt-note{margin-top:11px;font-size:12px;color:var(--muted);line-height:1.7}
+.yt-note .hl{color:var(--amber)}
+.err{display:none;background:rgba(248,113,113,.07);border:1px solid rgba(248,113,113,.22);border-radius:10px;padding:13px 17px;margin-top:14px;font-size:13px;color:var(--rose);line-height:1.6}
+.err.show{display:block}
+.analyze-btn{width:100%;padding:15px;margin-top:22px;background:linear-gradient(135deg,rgba(201,168,76,.13),rgba(124,92,191,.14));border:1px solid rgba(201,168,76,.38);border-radius:12px;color:var(--gold-glow);font-family:'Cinzel',serif;font-size:15px;font-weight:600;letter-spacing:.17em;cursor:pointer;transition:all .28s;text-transform:uppercase}
+.analyze-btn:hover:not(:disabled){background:linear-gradient(135deg,rgba(201,168,76,.22),rgba(124,92,191,.22));border-color:var(--gold);box-shadow:0 0 28px rgba(201,168,76,.18)}
+.analyze-btn:disabled{opacity:.38;cursor:not-allowed}
+.loading{display:none;text-align:center;padding:56px 24px}
+.loading.show{display:block}
+.pulse{width:76px;height:76px;border-radius:50%;border:2px solid rgba(201,168,76,.6);margin:0 auto 22px;position:relative;animation:pulse 1.6s ease-out infinite}
+.pulse::after{content:'☽✦☾';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:14px;color:var(--gold);white-space:nowrap;letter-spacing:2px}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(201,168,76,.55)}70%{box-shadow:0 0 0 22px rgba(201,168,76,0)}100%{box-shadow:0 0 0 0 rgba(201,168,76,0)}}
+.loading-msg{color:var(--subtle);font-size:13px;letter-spacing:.17em;text-transform:uppercase}
+.loading-sub{color:var(--muted);font-size:11px;margin-top:8px}
+#results{display:none}
+
+/* Verdict banner */
+.verdict-banner{border-radius:20px;padding:34px;text-align:center;margin-bottom:18px;position:relative;overflow:hidden}
+.verdict-banner.high{background:radial-gradient(ellipse at center,rgba(52,211,153,.13) 0%,transparent 70%);border:1px solid rgba(52,211,153,.3)}
+.verdict-banner.neutral{background:radial-gradient(ellipse at center,rgba(251,191,36,.1) 0%,transparent 70%);border:1px solid rgba(251,191,36,.27)}
+.verdict-banner.low{background:radial-gradient(ellipse at center,rgba(248,113,113,.1) 0%,transparent 70%);border:1px solid rgba(248,113,113,.24)}
+.v-emoji{font-size:52px;display:block;margin-bottom:12px}
+.v-title{font-family:'Cinzel',serif;font-size:clamp(20px,3.5vw,30px);font-weight:900;letter-spacing:.1em;margin-bottom:8px}
+.verdict-banner.high .v-title{color:var(--emerald)}
+.verdict-banner.neutral .v-title{color:var(--amber)}
+.verdict-banner.low .v-title{color:var(--rose)}
+.v-sub{color:var(--subtle);font-size:13px;line-height:1.8;max-width:600px;margin:0 auto 20px;text-align:left}
+.v-score-label{font-size:11px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;margin-bottom:8px}
+.v-score-num{font-family:'JetBrains Mono',monospace;font-size:42px;font-weight:300;line-height:1}
+.verdict-banner.high .v-score-num{color:var(--emerald)}
+.verdict-banner.neutral .v-score-num{color:var(--amber)}
+.verdict-banner.low .v-score-num{color:var(--rose)}
+.v-score-sub{font-size:11px;color:var(--muted);margin-top:4px}
+.score-bar-row{display:flex;align-items:center;gap:12px;justify-content:center;margin-top:18px}
+.score-bar-lbl{font-size:11px;color:var(--muted);letter-spacing:.09em;text-transform:uppercase;width:60px}
+.score-bar-lbl.r{text-align:left}.score-bar-lbl:first-child{text-align:right}
+.bar-wrap{flex:1;max-width:260px;height:8px;background:var(--border);border-radius:4px;overflow:hidden}
+.bar-fill{height:100%;border-radius:4px;width:0%;transition:width 1.5s cubic-bezier(.16,1,.3,1)}
+
+/* Confidence pill */
+.confidence-pill{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:20px;font-size:11px;letter-spacing:.08em;margin-top:14px;border:1px solid var(--border)}
+.confidence-pill.high{background:rgba(52,211,153,.08);color:var(--emerald);border-color:rgba(52,211,153,.25)}
+.confidence-pill.medium{background:rgba(251,191,36,.08);color:var(--amber);border-color:rgba(251,191,36,.25)}
+.confidence-pill.low{background:rgba(248,113,113,.08);color:var(--rose);border-color:rgba(248,113,113,.25)}
+
+/* Score components */
+.components-row{display:flex;justify-content:space-around;gap:8px;margin-top:18px;flex-wrap:wrap}
+.component{text-align:center;flex:1;min-width:60px}
+.comp-label{font-size:9px;color:var(--muted);letter-spacing:.12em;margin-bottom:4px;text-transform:uppercase}
+.comp-bar{height:4px;width:100%;background:var(--border);border-radius:2px;overflow:hidden;margin-bottom:4px}
+.comp-bar-fill{height:100%;background:linear-gradient(90deg,var(--gold-glow),var(--violet-bright));border-radius:2px;transition:width 1.2s ease}
+.comp-val{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--subtle)}
+
+/* Grids */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px}
+@media(max-width:600px){.g2{grid-template-columns:1fr}}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-bottom:18px}
+@media(max-width:700px){.g3{grid-template-columns:1fr 1fr}}
+@media(max-width:420px){.g3{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:22px}
+.panel-title{font-family:'Cinzel',serif;font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);margin-bottom:14px}
+.big-hz{font-family:'JetBrains Mono',monospace;font-size:clamp(30px,5.5vw,46px);font-weight:300;color:var(--gold-glow);line-height:1}
+.big-hz sup{font-size:.38em;vertical-align:super;color:var(--gold)}
+.hz-name{margin-top:5px;font-size:13px;font-weight:500;color:var(--violet-bright)}
+.hz-desc{margin-top:7px;font-size:12px;color:var(--subtle);line-height:1.65}
+.stat-rows{display:flex;flex-direction:column;gap:11px}
+.stat-row{display:flex;justify-content:space-between;align-items:center;padding-bottom:11px;border-bottom:1px solid rgba(30,42,58,.55);gap:10px}
+.stat-row:last-child{border-bottom:none;padding-bottom:0}
+.sk{font-size:12px;color:var(--muted)}
+.sv{font-family:'JetBrains Mono',monospace;font-size:12px;text-align:right}
+.badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:500}
+.badge.good{background:rgba(52,211,153,.11);color:var(--emerald);border:1px solid rgba(52,211,153,.25)}
+.badge.warn{background:rgba(251,191,36,.11);color:var(--amber);border:1px solid rgba(251,191,36,.25)}
+.badge.bad{background:rgba(248,113,113,.11);color:var(--rose);border:1px solid rgba(248,113,113,.25)}
+
+/* Solfeggio */
+.solf-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.solf-item{padding:12px 8px;border-radius:9px;text-align:center;border:1px solid var(--border);background:rgba(255,255,255,.01);position:relative}
+.solf-item.match{border-color:rgba(52,211,153,.5);background:rgba(52,211,153,.07)}
+.solf-item.close{border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.05)}
+.solf-hz{font-family:'JetBrains Mono',monospace;font-size:14px}
+.solf-item.match .solf-hz{color:var(--emerald)}
+.solf-item.close .solf-hz{color:var(--amber)}
+.solf-item:not(.match):not(.close) .solf-hz{color:var(--muted)}
+.solf-name{font-size:9px;color:var(--muted);margin-top:3px;letter-spacing:.04em}
+.solf-presence{font-size:9px;color:var(--subtle);margin-top:4px;font-family:'JetBrains Mono',monospace}
+.solf-item.match .solf-presence{color:var(--emerald)}
+.solf-item.close .solf-presence{color:var(--amber)}
+.solf-dot{width:5px;height:5px;border-radius:50%;margin:5px auto 0;background:var(--border)}
+.solf-item.match .solf-dot{background:var(--emerald);box-shadow:0 0 6px var(--emerald)}
+.solf-item.close .solf-dot{background:var(--amber)}
+
+.chart-wrap{height:200px;position:relative}
+
+/* Binaural panel */
+.binaural-empty{padding:20px;text-align:center;color:var(--muted);font-size:12px;line-height:1.7;font-style:italic}
+.binaural-list{display:flex;flex-direction:column;gap:10px}
+.binaural-item{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:rgba(160,125,232,.06);border:1px solid rgba(160,125,232,.18);border-radius:10px;font-size:12px}
+.binaural-band{font-weight:500;color:var(--violet-bright);min-width:80px}
+.binaural-detail{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--subtle)}
+
+/* LUFS gauge */
+.lufs-display{text-align:center;padding:6px 0 14px}
+.lufs-value{font-family:'JetBrains Mono',monospace;font-size:32px;font-weight:300;color:var(--gold-glow);line-height:1}
+.lufs-label{font-size:11px;color:var(--muted);margin-top:4px;letter-spacing:.08em}
+.lufs-classification{display:inline-block;margin-top:8px;padding:3px 10px;border-radius:20px;font-size:11px}
+
+.reset-btn{display:block;margin:28px auto 0;padding:11px 30px;background:transparent;border:1px solid var(--border);border-radius:10px;color:var(--muted);font-family:'Inter',sans-serif;font-size:13px;cursor:pointer;transition:all .2s}
+.reset-btn:hover{border-color:var(--subtle);color:var(--text)}
+.raw-toggle{margin-top:18px;text-align:center}
+.raw-toggle button{background:transparent;border:none;color:var(--muted);font-size:11px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.raw-data{display:none;margin-top:10px;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:10px;padding:14px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--subtle);white-space:pre-wrap;max-height:260px;overflow-y:auto}
+.raw-data.show{display:block}
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<div class="wrap">
+
+  <header>
+    <span class="sigil">☽ ✦ ☾</span>
+    <h1>RESONANCE</h1>
+    <p class="tagline">STFT · Binaural · LUFS · Solfeggio · Consciousness</p>
+  </header>
+
+  <div class="config-bar">
+    <span class="status-dot" id="statusDot"></span>
+    <label>Backend:</label>
+    <input type="text" id="backendUrl" value="http://localhost:5000">
+    <button class="check-btn" onclick="checkBackend()">Check</button>
+  </div>
+
+  <div class="card" id="inputCard">
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('file')">⬆ Upload Audio</button>
+      <button class="tab" onclick="switchTab('youtube')">▶ YouTube Link</button>
+    </div>
+    <div class="tab-pane active" id="pane-file">
+      <div class="drop-zone" id="dropZone">
+        <input type="file" id="fileInput" accept="audio/*,.mp3,.wav,.flac,.ogg,.aac,.m4a">
+        <span class="dz-icon">🎵</span>
+        <div class="dz-label"><strong>Drop your audio file here</strong></div>
+        <div class="dz-label" style="margin-top:4px">or click to browse</div>
+        <div class="dz-formats">MP3 · WAV · FLAC · OGG · AAC · M4A — stereo recommended for binaural analysis</div>
+      </div>
+      <div class="file-badge" id="fileBadge"><span>🎼</span><span class="fname" id="fileName"></span></div>
+    </div>
+    <div class="tab-pane" id="pane-youtube">
+      <input class="yt-input" type="text" id="ytUrl" placeholder="https://www.youtube.com/watch?v=...">
+      <p class="yt-note">Paste any YouTube URL — full STFT, solfeggio, binaural, and LUFS analysis.<br>
+      <span class="hl">✦ Backend must be running and connected above.</span></p>
+    </div>
+    <div class="err" id="errBox"></div>
+    <button class="analyze-btn" onclick="startAnalysis()">✦ Begin Full Analysis ✦</button>
+  </div>
+
+  <div class="loading" id="loading">
+    <div class="pulse"></div>
+    <div class="loading-msg" id="loadingMsg">Running STFT analysis...</div>
+    <div class="loading-sub">Spectral · Tuning · Solfeggio · Binaural · LUFS</div>
+  </div>
+
+  <div id="results">
+
+    <!-- Verdict -->
+    <div class="verdict-banner" id="verdictBanner">
+      <span class="v-emoji" id="vEmoji"></span>
+      <div class="v-title" id="vTitle"></div>
+      <div class="v-sub" id="vSub"></div>
+      <div class="v-score-label">Vibrational Score</div>
+      <div class="v-score-num" id="vScoreNum">—</div>
+      <div class="v-score-sub" id="vScoreSub"></div>
+      <div class="score-bar-row">
+        <div class="score-bar-lbl">Low Vibe</div>
+        <div class="bar-wrap"><div class="bar-fill" id="barFill"></div></div>
+        <div class="score-bar-lbl r">High Vibe</div>
+      </div>
+      <div style="margin-top:12px"><span class="confidence-pill" id="confPill">Confidence: —</span></div>
+
+      <!-- 5-component breakdown -->
+      <div class="components-row" id="componentsRow"></div>
+    </div>
+
+    <div class="g2">
+      <div class="panel">
+        <div class="panel-title">◆ Dominant Frequency</div>
+        <div class="big-hz" id="bigHz">—<sup>Hz</sup></div>
+        <div class="hz-name" id="hzName"></div>
+        <div class="hz-desc" id="hzDesc"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">◆ Technical Metrics</div>
+        <div class="stat-rows" id="techStats"></div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-bottom:18px">
+      <div class="panel-title">◆ Solfeggio Frequency Alignment — Time Presence Analysis</div>
+      <div class="solf-grid" id="solfeggioGrid"></div>
+    </div>
+
+    <div class="panel" style="margin-bottom:18px">
+      <div class="panel-title">◆ Frequency Spectrum (24-Band STFT)</div>
+      <div class="chart-wrap"><canvas id="freqChart"></canvas></div>
+    </div>
+
+    <div class="g3">
+      <div class="panel">
+        <div class="panel-title">◆ Brainwave State</div>
+        <div class="stat-rows" id="brainStats"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">◆ Tuning Standard</div>
+        <div class="stat-rows" id="tuningStats"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">◆ Spectral Balance</div>
+        <div class="stat-rows" id="energyStats"></div>
+      </div>
+    </div>
+
+    <div class="g2">
+      <div class="panel">
+        <div class="panel-title">◆ Binaural Beat Candidates</div>
+        <div id="binauralPanel"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">◆ Loudness (LUFS Integrated)</div>
+        <div class="lufs-display">
+          <div class="lufs-value" id="lufsValue">—</div>
+          <div class="lufs-label">LUFS · BS.1770</div>
+          <div id="lufsClass"></div>
+        </div>
+        <div class="stat-rows" id="lufsStats"></div>
+      </div>
+    </div>
+
+    <div class="raw-toggle">
+      <button onclick="document.getElementById('rawData').classList.toggle('show')">View raw analysis data</button>
+      <div class="raw-data" id="rawData"></div>
+    </div>
+    <button class="reset-btn" onclick="resetApp()">↺ Analyze Another Song</button>
+  </div>
+
+</div>
+<script>
+// Stars
+const sc=document.getElementById('stars'),sx=sc.getContext('2d');let stars=[];
+function resizeSc(){sc.width=innerWidth;sc.height=innerHeight}
+function initStars(){stars=Array.from({length:130},()=>({x:Math.random()*sc.width,y:Math.random()*sc.height,r:Math.random()*1.1+.2,a:Math.random(),s:Math.random()*.005+.002}))}
+function drawStars(){sx.clearRect(0,0,sc.width,sc.height);stars.forEach(s=>{s.a+=s.s;const al=(Math.sin(s.a)*.5+.5)*.55+.08;sx.beginPath();sx.arc(s.x,s.y,s.r,0,Math.PI*2);sx.fillStyle=`rgba(201,168,76,${al})`;sx.fill()});requestAnimationFrame(drawStars)}
+resizeSc();initStars();drawStars();
+window.addEventListener('resize',()=>{resizeSc();initStars()});
+
+let currentTab='file',audioFile=null,freqChart=null;
+function getBackend(){return document.getElementById('backendUrl').value.trim().replace(/\/$/,'')}
+
+async function checkBackend(){
+  const dot=document.getElementById('statusDot');dot.className='status-dot';
+  try{const r=await fetch(getBackend()+'/health',{signal:AbortSignal.timeout(4000)});if(r.ok){dot.className='status-dot online';return true}dot.className='status-dot offline';return false}
+  catch{dot.className='status-dot offline';return false}
+}
+checkBackend();
+
+function switchTab(t){currentTab=t;document.querySelectorAll('.tab').forEach((x,i)=>x.classList.toggle('active',i===(t==='file'?0:1)));document.querySelectorAll('.tab-pane').forEach((x,i)=>x.classList.toggle('active',i===(t==='file'?0:1)));clearErr()}
+const dz=document.getElementById('dropZone'),fi=document.getElementById('fileInput');
+fi.addEventListener('change',e=>{if(e.target.files[0])pickFile(e.target.files[0])});
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');if(e.dataTransfer.files[0])pickFile(e.dataTransfer.files[0])});
+function pickFile(f){audioFile=f;document.getElementById('fileName').textContent=f.name;document.getElementById('fileBadge').classList.add('show');clearErr()}
+function clearErr(){const e=document.getElementById('errBox');e.textContent='';e.classList.remove('show')}
+function showErr(m){const e=document.getElementById('errBox');e.textContent=m;e.classList.add('show')}
+
+const loadMsgs=['Running STFT analysis...','Scanning spectral bands...','Detecting solfeggio peaks...','Analyzing binaural candidates...','Measuring LUFS loudness...','Computing vibrational signature...'];
+let loadInt;
+function startLoading(){let i=0;document.getElementById('loadingMsg').textContent=loadMsgs[0];loadInt=setInterval(()=>{i=(i+1)%loadMsgs.length;document.getElementById('loadingMsg').textContent=loadMsgs[i]},2200)}
+function stopLoading(){clearInterval(loadInt)}
+
+async function startAnalysis(){
+  clearErr();
+  if(currentTab==='file'&&!audioFile){showErr('Please select an audio file first.');return}
+  if(currentTab==='youtube'){
+    const u=document.getElementById('ytUrl').value.trim();
+    if(!u||(!u.includes('youtube.com')&&!u.includes('youtu.be'))){showErr('Please enter a valid YouTube URL.');return}
+  }
+  const online=await checkBackend();
+  if(!online){showErr('Cannot reach backend at '+getBackend()+'. Please run: python server.py');return}
+
+  document.getElementById('inputCard').style.display='none';
+  document.getElementById('loading').classList.add('show');
+  document.getElementById('results').style.display='none';
+  startLoading();
+
+  try{
+    let data;
+    if(currentTab==='file'){
+      const form=new FormData();form.append('file',audioFile);
+      const ctrl=new AbortController();const t=setTimeout(()=>ctrl.abort(),180000);
+      try{
+        const r=await fetch(getBackend()+'/analyze/file',{method:'POST',body:form,signal:ctrl.signal});
+        if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.error||'Server error '+r.status)}
+        data=await r.json();
+      }finally{clearTimeout(t)}
+    } else {
+      const url=document.getElementById('ytUrl').value.trim();
+      const ctrl=new AbortController();const t=setTimeout(()=>ctrl.abort(),240000);
+      try{
+        const r=await fetch(getBackend()+'/analyze/youtube',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url}),signal:ctrl.signal});
+        if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.error||'Server error '+r.status)}
+        data=await r.json();
+      }finally{clearTimeout(t)}
+    }
+    stopLoading();
+    document.getElementById('loading').classList.remove('show');
+    renderResults(data);
+    document.getElementById('results').style.display='block';
+  }catch(err){
+    stopLoading();
+    document.getElementById('loading').classList.remove('show');
+    document.getElementById('inputCard').style.display='block';
+    showErr(err.name==='AbortError'?'Analysis timed out — try a shorter song':'Analysis failed: '+err.message);
+  }
+}
+
+const barColors={high:'linear-gradient(90deg,#34d399,#38bdf8)',neutral:'linear-gradient(90deg,#fbbf24,#c9a84c)',low:'linear-gradient(90deg,#f87171,#ef4444)'};
+
+const freqNames={174:'Foundation Frequency',285:'Quantum Healing',396:'Liberation from Fear & Guilt',417:'Transformation & Change',432:'Natural Tuning — Earth Resonance',528:'Love / DNA Repair Frequency',639:'Harmonious Relationships',741:'Awakening & Expression',852:'Intuition & Third Eye',963:'Crown Chakra / Divine Connection'};
+const freqDescs={174:'Associated with grounding, pain reduction, and a sense of safety and security.',285:'Believed to influence energy fields and assist in healing tissue and organs.',396:'Liberates guilt and fear, helping to turn grief into joy.',417:'Facilitates change, helps clear traumatic experiences from cells.',432:'Aligned with the natural Schumann resonance of Earth. Mathematically consistent with the universe.',528:'Known as the miracle tone — used in DNA repair and associated with transformation.',639:'Enhances communication, tolerance, love, and connection with others.',741:'Helps with problem solving, self-expression, and living a purer life.',852:'Awakens intuition and helps return to spiritual order.',963:'Associated with the pineal gland, crown chakra, and direct connection to the divine.'};
+
+function getFreqName(hz){
+  const known=Object.keys(freqNames).map(Number);
+  const closest=known.reduce((a,b)=>Math.abs(b-hz)<Math.abs(a-hz)?b:a);
+  if(Math.abs(closest-hz)<15) return{name:freqNames[closest],desc:freqDescs[closest]};
+  if(hz<=50) return{name:'⚠ Sub-Bass / Infrasound — Low Vibrational',desc:'This dominant frequency (50 Hz or below) is in the sub-bass and infrasound range. It is NOT a healing frequency. Sub-bass dominance is associated with heaviness, unease, and low vibrational states. A point deduction is applied for every Hz below 50.'};
+  if(hz<60) return{name:'Sub-Bass Region',desc:'Low-frequency range (50-60 Hz) — felt more than heard. Physical, grounding, but not classified as a healing frequency.'};
+  if(hz<250) return{name:'Bass Range',desc:'Low-frequency content felt more than heard. Provides warmth and physicality.'};
+  if(hz<4000) return{name:'Midrange',desc:'The body of musical content — where most melody and harmony lives.'};
+  return{name:'Treble / Clarity Zone',desc:'High frequencies that add air, brightness, and expansiveness.'};
+}
+
+function renderResults(d){
+  const v=d.verdict;
+  document.getElementById('verdictBanner').className='verdict-banner '+v;
+
+  const emojis={high:'✨',neutral:'⚖️',low:'🌑'};
+  const titles={high:'High Vibrational Music',neutral:'Mixed / Neutral Vibrational Energy',low:'Low Vibrational Music'};
+
+  const srcName=d.source==='youtube'?`"${d.youtube_title}"`:d.filename?`"${d.filename}"`:'"Unknown"';
+  const solfeggioHits=d.solfeggio_alignment.filter(s=>s.match==='match').map(s=>s.hz+'Hz');
+  const lines=[];
+
+  if(d.is_pure_tone){
+    if(d.tuning_alignment==='yes'){
+      lines.push('Pure healing tone detected: '+d.tuning_standard.replace('Pure Tone — ','')+'. This is a pure isolated solfeggio frequency — one of the recognized healing tones in the spiritual framework.');
+    } else {
+      lines.push('Pure tone detected at '+d.dominant_hz+' Hz. This is a single isolated frequency, but does not closely match any of the 9 Solfeggio frequencies or 432 Hz.');
+    }
+  } else if(d.tuning_standard==='440 Hz'){
+    lines.push('Tuned to 440 Hz (A4 ≈ '+(d.a4_hz||440)+' Hz) — the modern industry standard. Not aligned with 432 Hz or the Schumann resonance, but evidence comparing 432 Hz and 440 Hz remains mixed. A moderate vibrational deduction is applied.');
+  } else if(d.tuning_standard==='432 Hz'){
+    lines.push('Tuned to 432 Hz (A4 ≈ '+(d.a4_hz||432)+' Hz) — aligned with Earth\'s natural resonance and the Schumann resonance.');
+  } else {
+    lines.push('Tuning detected: '+d.tuning_standard+' (A4 ≈ '+(d.a4_hz||'—')+' Hz) — non-standard tuning, neither fully aligned with 432 Hz nor 440 Hz.');
+  }
+
+  if(d.dominant_hz<=50){
+    const penalty=(50-d.dominant_hz).toFixed(1);
+    lines.push('Dominant frequency '+d.dominant_hz+' Hz is in the sub-bass / infrasound range — not a healing frequency. Associated with heaviness, unease, and low vibrational states. A penalty of '+penalty+' points was applied (1 point per Hz below 50).');
+  }
+
+  if(solfeggioHits.length>0){
+    lines.push('Solfeggio healing frequencies genuinely detected: '+solfeggioHits.join(', ')+' — significant bonus applied.');
+  }
+
+  if(d.binaural_candidates&&d.binaural_candidates.length>0){
+    const bc=d.binaural_candidates[0];
+    lines.push('Binaural beat candidate detected: '+bc.difference_hz+' Hz ('+bc.band+' band) for '+bc.duration_s+'s — may influence brainwave entrainment.');
+  }
+
+  document.getElementById('vEmoji').textContent=emojis[v];
+  document.getElementById('vTitle').textContent=titles[v];
+  document.getElementById('vSub').innerHTML='<strong style="color:var(--subtle)">'+srcName+'</strong><br><br>'+lines.join('<br><br>');
+  document.getElementById('vScoreNum').textContent=d.freq_score+'/100';
+  document.getElementById('vScoreSub').textContent='Dominant: '+d.dominant_hz+' Hz · Brainwave: '+d.brainwave_state+' · LUFS: '+d.lufs;
+
+  const fill=document.getElementById('barFill');
+  fill.style.background=barColors[v];
+  setTimeout(()=>{fill.style.width=d.freq_score+'%'},100);
+
+  // Confidence pill
+  const cp=document.getElementById('confPill');
+  cp.className='confidence-pill '+d.confidence_label;
+  cp.textContent='Confidence: '+d.confidence_label.toUpperCase()+' ('+d.confidence+')';
+
+  // 5-component breakdown
+  const comps=[
+    {l:'TUNING',v:d.score_components.T,w:25},
+    {l:'SOLFEGGIO',v:d.score_components.S,w:10},
+    {l:'BALANCE',v:d.score_components.B,w:30},
+    {l:'BINAURAL',v:d.score_components.R,w:20},
+    {l:'LOUDNESS',v:d.score_components.L,w:15}
+  ];
+  document.getElementById('componentsRow').innerHTML=comps.map(c=>`
+    <div class="component">
+      <div class="comp-label">${c.l} ${c.w}%</div>
+      <div class="comp-bar"><div class="comp-bar-fill" style="width:${Math.round(c.v*100)}%"></div></div>
+      <div class="comp-val">${(c.v*100).toFixed(0)}</div>
+    </div>`).join('');
+
+  // Dominant Hz
+  const {name,desc}=getFreqName(d.dominant_hz);
+  document.getElementById('bigHz').innerHTML=`${d.dominant_hz}<sup>Hz</sup>`;
+  document.getElementById('hzName').textContent=name;
+  document.getElementById('hzDesc').textContent=desc;
+
+  // Tech stats
+  document.getElementById('techStats').innerHTML=`
+    <div class="stat-row"><span class="sk">Sample Rate</span><span class="sv">${d.sample_rate?(d.sample_rate/1000).toFixed(1)+'kHz':'—'}</span></div>
+    <div class="stat-row"><span class="sk">Duration</span><span class="sv">${fmtDur(d.duration_seconds)}</span></div>
+    <div class="stat-row"><span class="sk">BPM</span><span class="sv">${d.bpm>0?d.bpm:'Not detected'}</span></div>
+    <div class="stat-row"><span class="sk">Stereo</span><span class="sv"><span class="badge ${d.is_stereo?'good':'warn'}">${d.is_stereo?'Yes':'Mono'}</span></span></div>
+    <div class="stat-row"><span class="sk">Spectral Centroid</span><span class="sv">${Math.round(d.mean_centroid)} Hz</span></div>`;
+
+  // Solfeggio (with presence %)
+  document.getElementById('solfeggioGrid').innerHTML=d.solfeggio_alignment.map(s=>`
+    <div class="solf-item ${s.match}">
+      <div class="solf-hz">${s.hz}</div>
+      <div class="solf-name">${s.name}</div>
+      <div class="solf-presence">${s.presence_pct}% present</div>
+      <div class="solf-dot"></div>
+    </div>`).join('');
+
+  buildChart(d);
+
+  // Brainwave — healing-mode labels per the framework
+  // Best healing: Alpha (calm balance), Theta (meditative healing)
+  // Good purposeful: Delta (grounding), Low Beta (focus), Gamma (elevated awareness)
+  // Negative: High Beta (stress / overstimulation)
+  const bwC={Delta:'var(--cyan)',Theta:'var(--emerald)',Alpha:'var(--emerald)','Low Beta':'var(--gold-glow)','High Beta':'var(--amber)',Beta:'var(--gold-glow)',Gamma:'var(--violet-bright)'};
+  const bwLabels={Delta:'Deep Grounding',Theta:'Meditative Healing',Alpha:'Calm Balance','Low Beta':'Active Focus','High Beta':'Intense Focus',Beta:'Active Focus',Gamma:'Elevated Awareness'};
+  const bwEffects={Delta:'Slow tempo entrains sleep-like, deeply grounding states. Excellent for rest or shadow work.',Theta:'Dreamy, hypnagogic, meditative — strong healing band. Ideal for inward work and subconscious reprogramming.',Alpha:'Relaxed alertness, calm balance — the most universally healing brainwave state. Reduces stress and anxiety.','Low Beta':'Active focus, productivity, alert engagement. Healthy and neutral.','High Beta':'Intense focus, high alertness, energetic engagement. Neutral — not penalized.',Beta:'Active focus, productivity, alert engagement.',Gamma:'Heightened perception, peak cognition, elevated awareness. Energizing and expansive.'};
+  // Extract band — check Low Beta / High Beta before plain Beta
+  let bwK='Alpha';
+  if(d.brainwave_state.includes('Low Beta')) bwK='Low Beta';
+  else if(d.brainwave_state.includes('High Beta')) bwK='High Beta';
+  else {
+    const found = ['Delta','Theta','Alpha','Beta','Gamma'].find(k=>d.brainwave_state.includes(k));
+    if(found) bwK=found;
+  }
+  const bpmDisplay=d.bpm>0?d.bpm+' BPM':(d.brainwave_source==='binaural'?'From binaural beat':'Not detected');
+  document.getElementById('brainStats').innerHTML=`
+    <div class="stat-row"><span class="sk">State</span><span class="sv" style="color:${bwC[bwK]||'var(--cyan)'}">${bwK}</span></div>
+    <div class="stat-row"><span class="sk">Healing Mode</span><span class="sv" style="font-family:Inter;font-size:11px;color:${bwC[bwK]||'var(--cyan)'};font-weight:500">${bwLabels[bwK]||'—'}</span></div>
+    <div class="stat-row"><span class="sk">BPM</span><span class="sv">${bpmDisplay}</span></div>
+    <div class="stat-row"><span class="sk">Range</span><span class="sv">${(d.brainwave_state.match(/\(([^)]+)\)/) || ['','—'])[1]}</span></div>
+    <div class="stat-row"><span class="sk">Effect</span><span class="sv" style="font-family:Inter;font-size:11px;color:var(--subtle);text-align:right;max-width:160px">${bwEffects[bwK]||''}</span></div>`;
+
+  // Tuning
+  const tC=d.tuning_standard==='432 Hz'?'good':d.tuning_standard==='440 Hz'?'bad':'warn';
+  document.getElementById('tuningStats').innerHTML=`
+    <div class="stat-row"><span class="sk">Standard</span><span class="sv"><span class="badge ${tC}">${d.tuning_standard}</span></span></div>
+    <div class="stat-row"><span class="sk">A4 Inferred</span><span class="sv">${d.a4_hz||'—'} Hz</span></div>
+    <div class="stat-row"><span class="sk">Tuning Confidence</span><span class="sv">${d.tuning_confidence}</span></div>
+    <div class="stat-row"><span class="sk">Solfeggio Matches</span><span class="sv" style="color:${d.solfeggio_alignment.filter(s=>s.match==='match').length>0?'var(--emerald)':'var(--rose)'}">${d.solfeggio_alignment.filter(s=>s.match==='match').length} of 9</span></div>`;
+
+  // Spectral balance
+  const be=d.band_energies||{};
+  document.getElementById('energyStats').innerHTML=`
+    <div class="stat-row"><span class="sk">Sub-Bass (20–60 Hz)</span><span class="sv">${be.sub_bass||0}%</span></div>
+    <div class="stat-row"><span class="sk">Bass (60–250 Hz)</span><span class="sv">${be.bass||0}%</span></div>
+    <div class="stat-row"><span class="sk">Midrange (250–4k)</span><span class="sv">${be.midrange||0}%</span></div>
+    <div class="stat-row"><span class="sk">Treble (4k–20k)</span><span class="sv">${be.treble||0}%</span></div>`;
+
+  // Binaural panel
+  const bp=document.getElementById('binauralPanel');
+  if(!d.is_stereo){
+    bp.innerHTML=`<div class="binaural-empty">Mono file — binaural detection requires stereo audio. The classical binaural beat phenomenon depends on different tones reaching each ear separately.</div>`;
+  } else if(!d.binaural_candidates||d.binaural_candidates.length===0){
+    bp.innerHTML=`<div class="binaural-empty">No stable binaural beat candidates detected in this track. Differences between left and right channels do not meet the 2-second stability threshold required for classical binaural classification.</div>`;
+  } else {
+    bp.innerHTML=`<div class="binaural-list">${d.binaural_candidates.map(b=>`
+      <div class="binaural-item">
+        <span class="binaural-band">${b.band}</span>
+        <span class="binaural-detail">Δ${b.difference_hz} Hz · carrier ${b.carrier_hz} Hz · ${b.duration_s}s</span>
+      </div>`).join('')}<div style="font-size:11px;color:var(--muted);margin-top:8px;font-style:italic">Candidate detection — not proof of brain entrainment.</div></div>`;
+  }
+
+  // LUFS panel
+  document.getElementById('lufsValue').textContent=d.lufs;
+  let lufsCl='', lufsTxt='';
+  if(d.lufs<=-16){lufsCl='good';lufsTxt='Gentle / soft mastering'}
+  else if(d.lufs<=-12){lufsCl='good';lufsTxt='Moderate dynamic range'}
+  else if(d.lufs<=-10){lufsCl='warn';lufsTxt='Loud / commercial master'}
+  else if(d.lufs<=-8){lufsCl='warn';lufsTxt='Very loud — dense master'}
+  else {lufsCl='bad';lufsTxt='Extremely loud — compressed'}
+  document.getElementById('lufsClass').innerHTML=`<span class="badge ${lufsCl}">${lufsTxt}</span>`;
+  document.getElementById('lufsStats').innerHTML=`
+    <div class="stat-row"><span class="sk">RMS Mean</span><span class="sv">${d.rms_mean}</span></div>
+    <div class="stat-row"><span class="sk">RMS P95</span><span class="sv">${d.rms_p95}</span></div>
+    <div class="stat-row"><span class="sk">Sub-Bass Share</span><span class="sv">${d.sub_bass_share}%</span></div>`;
+
+  document.getElementById('rawData').textContent=JSON.stringify(d,null,2);
+}
+
+function buildChart(d){
+  if(freqChart){freqChart.destroy();freqChart=null}
+  const labels=['20','30','40','55','70','90','120','160','200','260','330','420','530','670','850','1k','1.3k','1.7k','2.1k','2.7k','3.4k','4.3k','5.5k','7k+'];
+  const bars=d.spectrum_bars||Array.from({length:24},()=>30);
+  const isHigh=d.verdict==='high',isLow=d.verdict==='low';
+  const ctx=document.getElementById('freqChart').getContext('2d');
+  const g=ctx.createLinearGradient(0,0,ctx.canvas.width,0);
+  if(isHigh){g.addColorStop(0,'rgba(52,211,153,.7)');g.addColorStop(1,'rgba(56,189,248,.7)')}
+  else if(isLow){g.addColorStop(0,'rgba(248,113,113,.7)');g.addColorStop(1,'rgba(251,191,36,.6)')}
+  else{g.addColorStop(0,'rgba(251,191,36,.7)');g.addColorStop(1,'rgba(160,125,232,.7)')}
+  freqChart=new Chart(ctx,{type:'bar',
+    data:{labels,datasets:[{data:bars,backgroundColor:g,borderRadius:3,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.parsed.y} dB`}}},
+      scales:{x:{grid:{color:'rgba(30,45,66,.5)'},ticks:{color:'#4a5568',font:{size:9},maxRotation:0}},y:{grid:{color:'rgba(30,45,66,.5)'},ticks:{color:'#4a5568',font:{size:9}},min:0,max:100}}}});
+}
+
+function fmtDur(s){if(!s)return'—';return`${Math.floor(s/60)}:${Math.floor(s%60).toString().padStart(2,'0')}`}
+
+function resetApp(){
+  audioFile=null;
+  document.getElementById('fileInput').value='';
+  document.getElementById('fileBadge').classList.remove('show');
+  document.getElementById('ytUrl').value='';
+  document.getElementById('inputCard').style.display='block';
+  document.getElementById('results').style.display='none';
+  clearErr();if(freqChart){freqChart.destroy();freqChart=null}
+  switchTab('file');checkBackend();
+}
+</script>
+</body>
+</html>
